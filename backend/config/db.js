@@ -30,5 +30,12 @@ const pool = new Pool(
 pool.on("error", (err) => {
   console.error("Unexpected database connection error:", err.message);
 });
+pool.query("SELECT NOW()")
+  .then((result) => {
+    console.log("NEON DATABASE CONNECTED:", result.rows[0]);
+  })
+  .catch((err) => {
+    console.error("NEON DATABASE CONNECTION FAILED:", err.message);
+  });
 
 module.exports = pool;
