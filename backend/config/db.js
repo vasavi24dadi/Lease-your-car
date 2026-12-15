@@ -1,5 +1,11 @@
 
 const { Pool } = require("pg");
+console.log(
+  "Database configuration:",
+  process.env.DATABASE_URL
+    ? "Neon DATABASE_URL detected"
+    : "DATABASE_URL missing - using old DB_HOST"
+);
 
 const pool = new Pool(
   process.env.DATABASE_URL
