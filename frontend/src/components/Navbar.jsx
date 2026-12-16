@@ -33,34 +33,27 @@ function Navbar() {
   };
 
   return (
-    <nav className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 sticky top-0 z-40 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <nav className="sticky top-0 z-40 border-b border-[#d9d6cf] bg-[#f5f3ef]/95 backdrop-blur">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
-          {/* Logo */}
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="text-2xl font-bold text-blue-600 hover:text-blue-700 transition">
-              🚗 LeaseYourCar
+            <div className="text-xl font-semibold tracking-[-0.03em] text-[#1f2421] transition group-hover:text-[#a15c38]">
+              LeaseYourCar<span className="text-[#a15c38]">.</span>
             </div>
           </Link>
 
           {/* Desktop Menu */}
-          <div className="hidden md:flex items-center gap-8">
-            <Link to="/" className="text-gray-700 hover:text-blue-600 font-medium transition duration-200">
+          <div className="hidden items-center gap-8 md:flex">
+            <Link to="/" className="text-sm font-medium text-[#62655f] transition hover:text-[#a15c38]">
               Home
             </Link>
-            <Link to="/cars" className="text-gray-700 hover:text-blue-600 font-medium transition duration-200">
-              Cars
+            <Link to="/cars" className="text-sm font-medium text-[#62655f] transition hover:text-[#a15c38]">
+              Browse cars
             </Link>
-            <a href="#how-it-works" className="text-gray-700 hover:text-blue-600 font-medium transition duration-200">
-              How It Works
-            </a>
-            <a href="#about" className="text-gray-700 hover:text-blue-600 font-medium transition duration-200">
-              About
-            </a>
           </div>
 
           {/* Auth Buttons */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden items-center gap-3 md:flex">
             {token ? (
               <>
                 {/* Show notifications for both owners and customers */}
@@ -70,14 +63,14 @@ function Navbar() {
                 {role === "owner" && (
                   <Link
                     to="/owner-dashboard"
-                    className="px-4 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 font-medium hover:bg-blue-100 transition duration-200"
+                    className="border border-[#c9c6bd] px-4 py-2 text-sm font-semibold text-[#1f2421] transition hover:border-[#a15c38] hover:text-[#a15c38]"
                   >
                     Dashboard
                   </Link>
                 )}
                 <button
                   onClick={handleLogout}
-                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-100 transition duration-200"
+                  className="border border-[#c9c6bd] px-4 py-2 text-sm font-semibold text-[#62655f] transition hover:border-[#1f2421] hover:text-[#1f2421]"
                 >
                   Logout
                 </button>
@@ -86,13 +79,13 @@ function Navbar() {
               <>
                 <Link
                   to="/login"
-                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition duration-200"
+                  className="border border-[#c9c6bd] px-4 py-2 text-sm font-semibold text-[#62655f] transition hover:border-[#1f2421] hover:text-[#1f2421]"
                 >
                   Login
                 </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition duration-200"
+                  className="bg-[#1f2421] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#a15c38]"
                 >
                   Register
                 </Link>
@@ -104,9 +97,9 @@ function Navbar() {
           <div className="md:hidden">
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="text-gray-700 hover:text-blue-600 focus:outline-none"
+              className="text-[#1f2421] hover:text-[#a15c38] focus:outline-none"
             >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
@@ -116,37 +109,34 @@ function Navbar() {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden bg-white border-t border-gray-200/50 backdrop-blur-xl">
-          <div className="px-4 py-4 space-y-4">
-            <Link to="/" className="block text-gray-700 hover:text-blue-600 font-medium">
+        <div className="border-t border-[#d9d6cf] bg-[#f5f3ef] md:hidden">
+          <div className="space-y-4 px-4 py-5">
+            <Link to="/" className="block text-sm font-medium text-[#62655f] hover:text-[#a15c38]">
               Home
             </Link>
-            <Link to="/cars" className="block text-gray-700 hover:text-blue-600 font-medium">
-              Cars
+            <Link to="/cars" className="block text-sm font-medium text-[#62655f] hover:text-[#a15c38]">
+              Browse cars
             </Link>
-            <a href="#how-it-works" className="block text-gray-700 hover:text-blue-600 font-medium">
-              How It Works
-            </a>
             {token ? (
               <>
                 {role === "owner" && (
-                  <Link to="/owner-dashboard" className="block text-gray-700 hover:text-blue-600 font-medium">
+                  <Link to="/owner-dashboard" className="block text-sm font-medium text-[#62655f] hover:text-[#a15c38]">
                     Dashboard
                   </Link>
                 )}
                 <button
                   onClick={handleLogout}
-                  className="w-full text-left text-gray-700 hover:text-blue-600 font-medium"
+                  className="w-full text-left text-sm font-medium text-[#62655f] hover:text-[#a15c38]"
                 >
                   Logout
                 </button>
               </>
             ) : (
-              <div className="space-y-2">
-                <Link to="/login" className="block text-gray-700 hover:text-blue-600 font-medium">
+              <div className="space-y-3">
+                <Link to="/login" className="block text-sm font-medium text-[#62655f] hover:text-[#a15c38]">
                   Login
                 </Link>
-                <Link to="/register" className="block text-blue-600 font-medium">
+                <Link to="/register" className="block text-sm font-semibold text-[#a15c38]">
                   Register
                 </Link>
               </div>

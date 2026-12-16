@@ -1,285 +1,388 @@
-import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import API, { getImageUrl } from "../api/axios";
-import Footer from "../components/Footer";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import API from "../api/axios";
+import CarCard from "../components/CarCard";
+import { Icon } from "../components/icons";
+import { Button, EmptyState, ErrorState, Skeleton } from "../components/ui";
+import { todayStr } from "../lib/format";
 
-function Home() {
-  const [cars, setCars] = useState([]);
+const STEPS = [
+  {
+    icon: "search",
+    title: "Find your car",
+    text: "Search by city, brand or category and compare real listings from local owners.",
+  },
+  {
+    icon: "calendar",
+    title: "Request a booking",
+    text: "Pick your dates and estimated distance. The price is calculated transparently per km.",
+  },
+  {
+    icon: "message",
+    title: "Coordinate & drive",
+    text: "Once the owner approves, message them directly to arrange pickup and hit the road.",
+  },
+];
+
+const PERKS = [
+  { icon: "wallet", title: "Clear per-km pricing", text: "No hidden fees — the total is distance × the owner’s rate." },
+  { icon: "shield", title: "Reviewed community", text: "Ratings and reviews come only from completed rentals." },
+  { icon: "message", title: "Direct messaging", text: "Chat with the owner or renter inside every booking." },
+  { icon: "clock", title: "Live updates", text: "Get notified the moment a request is approved or declined." },
+];
+
+export default function Home() {
+  const navigate = useNavigate();
+  const [location, setLocation] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+
+  const [meta, setMeta] = useState(null);
+  const [featured, setFeatured] = useState([]);
+  const [totalCars, setTotalCars] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [searchLocation, setSearchLocation] = useState("");
-  const token = localStorage.getItem("token");
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [metaRes, carsRes] = await Promise.all([
+        API.get("/cars/meta"),
+        API.get("/cars", { params: { sort: "rating", limit: 6, page: 1 } }),
+      ]);
+      setMeta(metaRes.data || null);
+      setFeatured(Array.isArray(carsRes.data) ? carsRes.data : []);
+      const count = Number(carsRes.headers?.["x-total-count"]);
+      setTotalCars(Number.isFinite(count) ? count : (carsRes.data || []).length);
+    } catch (err) {
+      setError("We couldn’t load the latest listings right now.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    fetchCars();
+    load();
   }, []);
 
-  const fetchCars = async () => {
-    try {
-      const res = await API.get("/cars");
-      setCars(res.data.slice(0, 6));
-      setLoading(false);
-    } catch (error) {
-      console.log(error);
-      setLoading(false);
-    }
-  };
-
-  const handleBook = (carId) => {
-    if (!token) {
-      alert("Please login to book a car");
-      window.location.href = "/login";
-      return;
-    }
-    window.location.href = `/cars?selectedCar=${carId}`;
-  };
-
-  const handleSearch = (e) => {
+  const search = (e) => {
     e.preventDefault();
-    window.location.href = `/cars?location=${searchLocation}`;
+    const params = new URLSearchParams();
+    if (location.trim()) params.set("location", location.trim());
+    if (fromDate) params.set("from", fromDate);
+    if (toDate) params.set("to", toDate);
+    navigate(`/cars${params.toString() ? `?${params.toString()}` : ""}`);
   };
+
+  const popularLocations = (meta?.locations || []).slice(0, 6);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
-      {/* Hero Section */}
-      <section className="pt-32 pb-24 px-4 relative overflow-hidden">
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-100 rounded-full opacity-40 blur-3xl"></div>
-          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-100 rounded-full opacity-40 blur-3xl"></div>
-        </div>
-
-        <div className="max-w-6xl mx-auto relative z-10">
-          <div className="text-center mb-16">
-            <h1 className="text-6xl md:text-7xl font-bold text-gray-900 mb-6 leading-tight">
-              Find & Lease Cars <br />
-              <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-                Near You
+    <div>
+      {/* Hero */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-cream-50 via-cream-100 to-clay-50" />
+        <div
+          className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-clay-200/40 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-14 sm:px-6 lg:px-8 lg:pb-28 lg:pt-24">
+          <div className="grid items-center gap-14 lg:grid-cols-[1.1fr_0.9fr]">
+            <div>
+              <span className="chip bg-white">
+                <Icon name="sparkles" className="h-3.5 w-3.5 text-clay-500" />
+                Car sharing, made personal
               </span>
-            </h1>
-            <p className="text-xl text-gray-600 mb-10 max-w-2xl mx-auto leading-relaxed">
-              Connect with verified car owners. Rent quality vehicles at fair prices. Owners earn extra income.
-            </p>
-          </div>
+              <h1 className="mt-5 font-display text-4xl leading-[1.08] text-ink sm:text-5xl lg:text-6xl">
+                Find a car that fits the trip —{" "}
+                <span className="text-clay-500">from people nearby.</span>
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-7 text-ink-500 sm:text-lg">
+                LeaseYourCar connects renters with trusted local car owners. Browse real listings,
+                book with transparent per-km pricing, and message directly to arrange pickup.
+              </p>
 
-          {/* Search Bar with Shadow */}
-          <form onSubmit={handleSearch} className="max-w-2xl mx-auto mb-12">
-            <div className="flex flex-col sm:flex-row gap-3 shadow-2xl rounded-xl p-2 bg-white">
-              <input
-                type="text"
-                placeholder="Search by location..."
-                value={searchLocation}
-                onChange={(e) => setSearchLocation(e.target.value)}
-                className="flex-1 px-6 py-4 rounded-lg border-0 focus:outline-none text-gray-900 placeholder-gray-500"
-              />
-              <button
-                type="submit"
-                className="px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-lg transition duration-300 whitespace-nowrap"
-              >
-                Search
-              </button>
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                <Link to="/cars" className="btn-accent">
+                  Browse cars
+                  <Icon name="arrowRight" className="h-4 w-4" />
+                </Link>
+                <Link to="/register?role=owner" className="btn-outline">
+                  List your car
+                </Link>
+              </div>
+
+              {!loading && !error && (
+                <div className="mt-9 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+                  <div>
+                    <p className="font-display text-2xl text-ink">{totalCars ?? 0}</p>
+                    <p className="text-ink-500">cars available now</p>
+                  </div>
+                  {meta?.locations?.length > 0 && (
+                    <div>
+                      <p className="font-display text-2xl text-ink">{meta.locations.length}</p>
+                      <p className="text-ink-500">cities & locations</p>
+                    </div>
+                  )}
+                  {meta?.categories?.length > 0 && (
+                    <div>
+                      <p className="font-display text-2xl text-ink">{meta.categories.length}</p>
+                      <p className="text-ink-500">car categories</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          </form>
 
-          {/* CTA Buttons with Enhanced Styling */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              to="/cars"
-              className="px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-xl text-white font-semibold rounded-xl transition duration-300 text-center shadow-lg"
-            >
-              Browse All Cars
-            </Link>
-            {!token && (
-              <Link
-                to="/register?role=owner"
-                className="px-8 py-4 border-2 border-blue-600 text-blue-600 hover:bg-blue-50 font-semibold rounded-xl transition duration-300 text-center"
-              >
-                List Your Car
-              </Link>
-            )}
+            {/* Search card */}
+            <div className="card p-6 shadow-lift sm:p-7">
+              <h2 className="font-display text-2xl text-ink">Where are you headed?</h2>
+              <p className="mt-1 text-sm text-ink-500">Search live listings in seconds.</p>
+              <form onSubmit={search} className="mt-5 space-y-4">
+                <div>
+                  <label htmlFor="hero-location" className="label">
+                    Pickup location
+                  </label>
+                  <div className="relative">
+                    <Icon
+                      name="mapPin"
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+                    />
+                    <input
+                      id="hero-location"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      placeholder="City or area, e.g. Mumbai"
+                      className="input pl-10"
+                      list="hero-locations"
+                    />
+                    <datalist id="hero-locations">
+                      {(meta?.locations || []).map((loc) => (
+                        <option key={loc} value={loc} />
+                      ))}
+                    </datalist>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="hero-from" className="label">
+                      From
+                    </label>
+                    <input
+                      id="hero-from"
+                      type="date"
+                      min={todayStr()}
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      className="input"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="hero-to" className="label">
+                      To
+                    </label>
+                    <input
+                      id="hero-to"
+                      type="date"
+                      min={fromDate || todayStr()}
+                      value={toDate}
+                      onChange={(e) => setToDate(e.target.value)}
+                      className="input"
+                    />
+                  </div>
+                </div>
+
+                <Button type="submit" variant="primary" className="w-full" icon="search">
+                  Search cars
+                </Button>
+              </form>
+
+              {popularLocations.length > 0 && (
+                <div className="mt-5 border-t border-cream-200 pt-5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-400">
+                    Popular locations
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {popularLocations.map((loc) => (
+                      <Link
+                        key={loc}
+                        to={`/cars?location=${encodeURIComponent(loc)}`}
+                        className="chip transition hover:border-clay-400 hover:bg-clay-50"
+                      >
+                        {loc}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Featured Cars Section */}
-      <section className="py-24 px-4 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-5xl font-bold text-gray-900 mb-3">Featured Cars</h2>
-            <p className="text-lg text-gray-600">Browse our newest and most popular listings</p>
+      {/* Browse categories */}
+      {meta?.categories?.length > 0 && (
+        <section className="border-y border-cream-300 bg-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-5 sm:px-6 lg:px-8">
+            <span className="mr-2 text-xs font-semibold uppercase tracking-wider text-ink-400">
+              Browse by type
+            </span>
+            {meta.categories.map((cat) => (
+              <Link
+                key={cat}
+                to={`/cars?category=${encodeURIComponent(cat)}`}
+                className="chip transition hover:border-clay-400 hover:bg-clay-50 hover:text-clay-700"
+              >
+                {cat}
+              </Link>
+            ))}
           </div>
+        </section>
+      )}
 
+      {/* Featured cars */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay-500">Top rated</p>
+            <h2 className="mt-2 font-display text-3xl text-ink sm:text-4xl">Cars people love</h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-ink-500">
+              Real listings from our community, ordered by renter ratings.
+            </p>
+          </div>
+          {featured.length > 0 && (
+            <Link to="/cars" className="btn-outline w-fit">
+              View all cars
+              <Icon name="arrowRight" className="h-4 w-4" />
+            </Link>
+          )}
+        </div>
+
+        <div className="mt-8">
           {loading ? (
-            <div className="text-center py-12">
-              <div className="inline-block">
-                <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-r-transparent"></div>
-              </div>
-              <p className="text-gray-600 text-lg mt-4">Loading cars...</p>
-            </div>
-          ) : cars.length === 0 ? (
-            <div className="bg-slate-50 p-12 rounded-2xl text-center border border-slate-200">
-              <p className="text-gray-600 text-lg">No cars available at the moment</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {cars.map((car) => (
-                <div
-                  key={car.id}
-                  className="bg-white rounded-2xl border border-gray-200 hover:border-blue-300 hover:shadow-2xl transition duration-300 overflow-hidden group"
-                >
-                  <div className="relative h-48 overflow-hidden bg-gray-100">
-                    {car.car_image ? (
-                      <img
-                        src={getImageUrl(car.car_image)}
-                        alt={car.car_name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-5xl bg-gradient-to-br from-gray-100 to-gray-200">🚗</div>
-                    )}
-                  </div>
-                  <div className="p-6">
-                    <h3 className="text-xl font-bold text-gray-900 mb-3">{car.car_name}</h3>
-                    <div className="space-y-2 mb-4 text-gray-600">
-                      <p className="flex items-center gap-2">
-                        <span className="text-lg">📍</span> {car.location}
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <span className="text-lg">✓</span> Available
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-3xl font-bold text-blue-600">₹{car.price_per_day}</span>
-                      <span className="text-gray-600 text-sm font-medium">/day</span>
-                    </div>
-                    <button
-                      onClick={() => handleBook(car.id)}
-                      className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-lg text-white font-semibold py-3 rounded-lg transition duration-300"
-                    >
-                      Book Now
-                    </button>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <div key={n} className="card overflow-hidden">
+                  <Skeleton className="h-52 w-full rounded-none" />
+                  <div className="space-y-3 p-5">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-6 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
                   </div>
                 </div>
               ))}
             </div>
+          ) : error ? (
+            <ErrorState message={error} onRetry={load} />
+          ) : featured.length === 0 ? (
+            <EmptyState
+              icon="car"
+              title="No cars listed yet"
+              description="Be the first to share a car with the community. Listings will appear here as soon as an owner publishes one."
+              action={
+                <Link to="/register?role=owner" className="btn-accent">
+                  List your car
+                </Link>
+              }
+            />
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {featured.map((car) => (
+                <CarCard key={car.id} car={car} />
+              ))}
+            </div>
           )}
-
-          <div className="text-center mt-12">
-            <Link
-              to="/cars"
-              className="inline-block px-10 py-4 bg-gray-900 hover:bg-black text-white font-semibold rounded-xl transition duration-300 shadow-lg"
-            >
-              View All Cars →
-            </Link>
-          </div>
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="py-24 px-4 bg-slate-50">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-5xl font-bold text-gray-900 mb-3">How It Works</h2>
-            <p className="text-lg text-gray-600">Simple steps to rent or list your car</p>
+      {/* How it works */}
+      <section className="bg-ink py-16 text-cream-100 lg:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay-400">Simple by design</p>
+            <h2 className="mt-2 font-display text-3xl sm:text-4xl">How LeaseYourCar works</h2>
+            <p className="mt-3 text-sm leading-6 text-cream-300">
+              Three straightforward steps from searching to sitting behind the wheel.
+            </p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {[
-              {
-                step: 1,
-                title: "Owners List Cars",
-                desc: "Upload vehicle details and availability",
-                icon: "📋"
-              },
-              {
-                step: 2,
-                title: "Customers Browse",
-                desc: "Search cars by location and price",
-                icon: "🔍"
-              },
-              {
-                step: 3,
-                title: "Book & Connect",
-                desc: "Chat with owner and arrange pickup",
-                icon: "💬"
-              },
-              {
-                step: 4,
-                title: "Enjoy & Earn",
-                desc: "Drive, return, and leave reviews",
-                icon: "✨"
-              }
-            ].map((item, idx) => (
-              <div key={idx} className="bg-white p-8 rounded-2xl border border-gray-200 hover:shadow-xl transition duration-300 text-center">
-                <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl font-bold">
-                  {item.step}
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {STEPS.map((step, idx) => (
+              <div key={step.title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-6">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-clay-500/20 text-clay-400">
+                    <Icon name={step.icon} className="h-5 w-5" />
+                  </span>
+                  <span className="font-display text-3xl text-white/15">0{idx + 1}</span>
                 </div>
-                <p className="text-6xl mb-4">{item.icon}</p>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">{item.title}</h3>
-                <p className="text-gray-600">{item.desc}</p>
+                <h3 className="mt-5 font-display text-xl text-white">{step.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-cream-300">{step.text}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Features Highlight */}
-      <section className="py-24 px-4 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-            {[
-              {
-                icon: "✅",
-                title: "Verified Owners",
-                desc: "All car owners are verified for your safety"
-              },
-              {
-                icon: "💰",
-                title: "Best Prices",
-                desc: "Direct from owners - no hidden fees"
-              },
-              {
-                icon: "🛡️",
-                title: "Safe & Secure",
-                desc: "Secure payment and dispute support"
-              }
-            ].map((item, idx) => (
-              <div key={idx} className="text-center">
-                <div className="text-6xl mb-4">{item.icon}</div>
-                <h3 className="text-2xl font-bold text-gray-900 mb-3">{item.title}</h3>
-                <p className="text-gray-600 text-lg">{item.desc}</p>
-              </div>
-            ))}
+      {/* Perks + owner CTA */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+        <div className="grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay-500">Why LeaseYourCar</p>
+            <h2 className="mt-2 font-display text-3xl text-ink sm:text-4xl">
+              Built for trust on both sides of the keys.
+            </h2>
+            <div className="mt-8 grid gap-6 sm:grid-cols-2">
+              {PERKS.map((perk) => (
+                <div key={perk.title} className="flex items-start gap-3.5">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-clay-100 text-clay-600">
+                    <Icon name={perk.icon} className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold text-ink">{perk.title}</h3>
+                    <p className="mt-1 text-sm leading-6 text-ink-500">{perk.text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
 
-      {/* CTA Section */}
-      <section className="py-20 px-4 bg-gradient-to-r from-blue-600 to-indigo-600">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-4xl font-bold text-white mb-4">Ready to Get Started?</h2>
-          <p className="text-xl text-blue-100 mb-8">Join thousands of users booking quality cars</p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              to="/cars"
-              className="px-8 py-4 bg-white hover:bg-gray-100 text-blue-600 font-bold rounded-xl transition duration-300 shadow-lg"
-            >
-              Browse Cars
-            </Link>
-            {!token && (
+          <div className="card overflow-hidden bg-gradient-to-br from-clay-500 to-clay-700 p-8 text-white">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
+              <Icon name="car" className="h-6 w-6" />
+            </span>
+            <h2 className="mt-5 font-display text-3xl">Have a car sitting idle?</h2>
+            <p className="mt-3 text-sm leading-6 text-white/85">
+              Turn it into income. List your car for free, set your own per-km rate, and approve every
+              booking request before it’s confirmed.
+            </p>
+            <ul className="mt-5 space-y-2 text-sm text-white/90">
+              {["You control availability", "Approve or decline every request", "Track earnings in your dashboard"].map(
+                (item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <Icon name="checkCircle" className="h-4 w-4 shrink-0" />
+                    {item}
+                  </li>
+                )
+              )}
+            </ul>
+            <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 to="/register?role=owner"
-                className="px-8 py-4 border-2 border-white text-white hover:bg-white/10 font-bold rounded-xl transition duration-300"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-clay-700 transition hover:bg-cream-100"
               >
-                Become an Owner
+                List your car
+                <Icon name="arrowRight" className="h-4 w-4" />
               </Link>
-            )}
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+              >
+                Owner sign in
+              </Link>
+            </div>
           </div>
         </div>
       </section>
-
-      <Footer />
     </div>
   );
 }
-
-
-export default Home;

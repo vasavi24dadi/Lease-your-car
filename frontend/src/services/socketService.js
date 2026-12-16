@@ -1,79 +1,74 @@
-import io from "socket.io-client";
+import { io } from "socket.io-client";
+import { SERVER_URL } from "../api/axios";
 
+/**
+ * Single shared Socket.IO connection authenticated with the JWT.
+ * The server verifies the token and joins the user's private room, so the
+ * client never has to (and cannot) claim another user's id.
+ */
 let socket = null;
+let socketToken = null;
 
-export const initializeSocket = (userId) => {
-  if (!socket) {
-    const socketUrl = process.env.REACT_APP_API_URL || "http://localhost:5000";
-    socket = io(socketUrl, {
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      reconnectionAttempts: 5
-    });
+export const initializeSocket = (token) => {
+  if (!token) return null;
+  if (socket && socketToken === token) return socket;
 
-    socket.on("connect", () => {
-      console.log("Connected to Socket.io server");
-      socket.emit("join", userId);
-    });
-
-    socket.on("disconnect", () => {
-      console.log("Disconnected from Socket.io server");
-    });
-
-    socket.on("connect_error", (error) => {
-      console.error("Socket connection error:", error);
-    });
-  }
-
-  return socket;
-};
-
-export const getSocket = () => {
-  return socket;
-};
-
-export const closeSocket = () => {
   if (socket) {
+    socket.removeAllListeners();
     socket.disconnect();
     socket = null;
   }
+
+  socket = io(SERVER_URL || window.location.origin, {
+    auth: { token },
+    reconnection: true,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+    reconnectionAttempts: 10,
+  });
+
+  socket.on("connect", () => {
+    if (process.env.NODE_ENV !== "production") {
+      console.debug("[socket] connected");
+    }
+  });
+
+  socket.on("connect_error", (err) => {
+    if (process.env.NODE_ENV !== "production") {
+      console.debug("[socket] connection error:", err.message);
+    }
+  });
+
+  socketToken = token;
+  return socket;
 };
 
-// Owner notifications
-export const onNewBooking = (callback) => {
+export const getSocket = () => socket;
+
+export const closeSocket = () => {
   if (socket) {
-    socket.on("new-booking", callback);
+    socket.removeAllListeners();
+    socket.disconnect();
+    socket = null;
+    socketToken = null;
   }
 };
 
-export const offNewBooking = () => {
-  if (socket) {
-    socket.off("new-booking");
-  }
+/** Event names emitted by the backend. */
+export const SOCKET_EVENTS = {
+  NEW_BOOKING: "new-booking",
+  BOOKING_APPROVED: "booking-approved",
+  BOOKING_REJECTED: "booking-rejected",
+  BOOKING_CANCELLED: "booking-cancelled",
+  BOOKING_COMPLETED: "booking-completed",
+  NEW_MESSAGE: "new-message",
+  NOTIFICATION: "notification",
 };
 
-// Customer notifications
-export const onBookingApproved = (callback) => {
-  if (socket) {
-    socket.on("booking-approved", callback);
-  }
-};
-
-export const offBookingApproved = () => {
-  if (socket) {
-    socket.off("booking-approved");
-  }
-};
-
-export const onBookingRejected = (callback) => {
-  if (socket) {
-    socket.on("booking-rejected", callback);
-  }
-};
-
-export const offBookingRejected = () => {
-  if (socket) {
-    socket.off("booking-rejected");
-  }
-};
+/** Legacy helper exports kept for backward compatibility. */
+export const onNewBooking = (cb) => socket?.on(SOCKET_EVENTS.NEW_BOOKING, cb);
+export const offNewBooking = () => socket?.off(SOCKET_EVENTS.NEW_BOOKING);
+export const onBookingApproved = (cb) => socket?.on(SOCKET_EVENTS.BOOKING_APPROVED, cb);
+export const offBookingApproved = () => socket?.off(SOCKET_EVENTS.BOOKING_APPROVED);
+export const onBookingRejected = (cb) => socket?.on(SOCKET_EVENTS.BOOKING_REJECTED, cb);
+export const offBookingRejected = () => socket?.off(SOCKET_EVENTS.BOOKING_REJECTED);

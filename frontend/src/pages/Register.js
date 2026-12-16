@@ -1,184 +1,235 @@
-import { useState, useEffect } from "react";
-import API from "../api/axios";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { getErrorMessage } from "../api/axios";
+import { useAuth } from "../context/AuthContext";
+import { Alert, Button, Field, Input } from "../components/ui";
+import { Icon } from "../components/icons";
+import { cn } from "../lib/format";
 
-function Register() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState("customer");
-  const [loading, setLoading] = useState(false);
-  const [searchParams] = useSearchParams();
+export default function Register() {
+  const { register, user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const initialRole = searchParams.get("role") === "owner" ? "owner" : "customer";
+  const [role, setRole] = useState(initialRole);
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    const initialRole = searchParams.get("role") || "customer";
-    setRole(initialRole);
-  }, [searchParams]);
+    if (user) navigate(user.role === "owner" ? "/owner" : "/dashboard", { replace: true });
+  }, [user, navigate]);
 
-  const handleRegister = async (e) => {
+  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const submit = async (e) => {
     e.preventDefault();
-
-    if (!name || !email || !phone || !password) {
-      alert("Please fill all fields");
-      return;
-    }
+    setError("");
+    const next = {};
+    if (!form.name.trim()) next.name = "Full name is required";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) next.email = "Enter a valid email address";
+    if (!/^[+()\d][\d\s\-()]{6,19}$/.test(form.phone.trim())) next.phone = "Enter a valid phone number";
+    if (form.password.length < 8) next.password = "Password must be at least 8 characters";
+    if (form.password !== form.confirmPassword) next.confirmPassword = "Passwords do not match";
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
 
     setLoading(true);
     try {
-      const res = await API.post("/auth/register", {
-        name,
-        email,
-        phone,
-        password,
-        role
+      const nextUser = await register({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        password: form.password,
+        role,
       });
-      
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("userId", res.data.userId);
-      localStorage.setItem("userRole", role);
-      
-      alert("Registered successfully! Welcome to LeaseYourCar 🎉");
-      navigate(role === "owner" ? "/add-car" : "/cars");
+      navigate(nextUser.role === "owner" ? "/owner" : "/dashboard", { replace: true });
     } catch (err) {
-      alert(err.response?.data?.error || "Registration failed");
+      setError(getErrorMessage(err, "Registration failed. Please try again."));
     } finally {
       setLoading(false);
     }
   };
 
+  const roles = [
+    {
+      key: "customer",
+      icon: "search",
+      title: "I want to rent a car",
+      text: "Browse listings, book a car and manage your trips.",
+    },
+    {
+      key: "owner",
+      icon: "car",
+      title: "I want to list my car",
+      text: "Publish your car, approve bookings and earn.",
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-900 flex items-center justify-center px-4 py-8">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-8">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="text-5xl mb-2">🚗</div>
-          <h1 className="text-3xl font-bold text-gray-900">LeaseYourCar</h1>
-          <p className="text-gray-600 mt-2">Join our community</p>
+    <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:items-start lg:px-8 lg:py-16">
+      <div className="lg:sticky lg:top-28">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay-500">Get started</p>
+        <h1 className="mt-3 font-display text-4xl leading-tight text-ink sm:text-5xl">
+          Join a community that shares the road.
+        </h1>
+        <p className="mt-4 max-w-md text-base leading-7 text-ink-500">
+          Create a free account as a renter or a car owner. Each account has one role, so choose what
+          fits you best today.
+        </p>
+
+        <div className="mt-8 space-y-3">
+          {roles.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setRole(r.key)}
+              aria-pressed={role === r.key}
+              className={cn(
+                "flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition",
+                role === r.key
+                  ? "border-clay-500 bg-clay-50 shadow-card"
+                  : "border-cream-300 bg-white hover:border-ink-300"
+              )}
+            >
+              <span
+                className={cn(
+                  "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+                  role === r.key ? "bg-clay-500 text-white" : "bg-cream-200 text-ink-500"
+                )}
+              >
+                <Icon name={r.icon} className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-ink">{r.title}</span>
+                <span className="mt-0.5 block text-sm text-ink-500">{r.text}</span>
+              </span>
+              <span
+                className={cn(
+                  "mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                  role === r.key ? "border-clay-500 bg-clay-500 text-white" : "border-cream-400"
+                )}
+              >
+                {role === r.key && <Icon name="check" className="h-3 w-3" />}
+              </span>
+            </button>
+          ))}
         </div>
+      </div>
 
-        {/* Role Selection */}
-        <div className="grid grid-cols-2 gap-3 mb-6">
-          <button
-            type="button"
-            onClick={() => setRole("customer")}
-            className={`py-3 px-4 rounded-lg font-semibold transition ${
-              role === "customer"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-200 text-gray-900 hover:bg-gray-300"
-            }`}
+      <div className="card p-7 sm:p-9">
+        <h2 className="font-display text-2xl text-ink">
+          Create your {role === "owner" ? "owner" : "customer"} account
+        </h2>
+        <p className="mt-1.5 text-sm text-ink-500">
+          {role === "owner"
+            ? "List your cars and start receiving booking requests."
+            : "Find your next car and book it in minutes."}
+        </p>
+
+        {error && (
+          <Alert tone="error" className="mt-5">
+            {error}
+          </Alert>
+        )}
+
+        <form onSubmit={submit} className="mt-6 space-y-5" noValidate>
+          <Field label="Full name" htmlFor="reg-name" error={errors.name} required>
+            <Input
+              id="reg-name"
+              value={form.name}
+              onChange={set("name")}
+              placeholder="e.g. Ananya Sharma"
+              autoComplete="name"
+              maxLength={100}
+              autoFocus
+            />
+          </Field>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Email address" htmlFor="reg-email" error={errors.email} required>
+              <Input
+                id="reg-email"
+                type="email"
+                value={form.email}
+                onChange={set("email")}
+                placeholder="you@example.com"
+                autoComplete="email"
+              />
+            </Field>
+
+            <Field label="Phone number" htmlFor="reg-phone" error={errors.phone} required>
+              <Input
+                id="reg-phone"
+                type="tel"
+                value={form.phone}
+                onChange={set("phone")}
+                placeholder="+91 98765 43210"
+                autoComplete="tel"
+              />
+            </Field>
+          </div>
+
+          <Field
+            label="Password"
+            htmlFor="reg-password"
+            error={errors.password}
+            hint="At least 8 characters."
+            required
           >
-            👤 Customer
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole("owner")}
-            className={`py-3 px-4 rounded-lg font-semibold transition ${
-              role === "owner"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-200 text-gray-900 hover:bg-gray-300"
-            }`}
-          >
-            🏢 Owner
-          </button>
-        </div>
+            <div className="relative">
+              <Input
+                id="reg-password"
+                type={showPassword ? "text" : "password"}
+                value={form.password}
+                onChange={set("password")}
+                placeholder="Create a password"
+                autoComplete="new-password"
+                className="pr-12"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink-400 transition hover:text-ink"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                <Icon name={showPassword ? "eyeOff" : "eye"} className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          </Field>
 
-        {/* Form */}
-        <form onSubmit={handleRegister} className="space-y-4">
-          <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
-              Full Name
-            </label>
-            <input
-              type="text"
-              placeholder="John Doe"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+          <Field label="Confirm password" htmlFor="reg-confirm" error={errors.confirmPassword} required>
+            <Input
+              id="reg-confirm"
+              type={showPassword ? "text" : "password"}
+              value={form.confirmPassword}
+              onChange={set("confirmPassword")}
+              placeholder="Repeat your password"
+              autoComplete="new-password"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
-              Email Address
-            </label>
-            <input
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
-              Phone Number
-            </label>
-            <input
-              type="tel"
-              placeholder="+1 (555) 123-4567"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
-              Password
-            </label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-gradient-to-r from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900 text-white font-bold py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? "Creating account..." : "Sign Up"}
-          </button>
+          <Button type="submit" variant="accent" loading={loading} className="w-full">
+            Create {role} account
+          </Button>
         </form>
 
-        {/* Login Link */}
-        <div className="text-center mt-6">
-          <p className="text-gray-600">
-            Already have an account?{" "}
-            <Link to="/login" className="text-blue-600 font-semibold hover:text-blue-800">
-              Login
-            </Link>
-          </p>
-        </div>
-
-        {/* Info Box */}
-        <div className="mt-6 p-4 bg-green-50 rounded-lg text-xs text-gray-700 border border-green-200">
-          <p className="font-semibold mb-2">Registering as {role === "owner" ? "Car Owner" : "Customer"}?</p>
-          {role === "owner" ? (
-            <ul className="space-y-1">
-              <li>✓ List unlimited cars</li>
-              <li>✓ Approve/Reject bookings</li>
-              <li>✓ Chat with customers</li>
-              <li>✓ Earn money daily</li>
-            </ul>
-          ) : (
-            <ul className="space-y-1">
-              <li>✓ Browse all available cars</li>
-              <li>✓ Book cars easily</li>
-              <li>✓ Chat with owners</li>
-              <li>✓ Rate your experience</li>
-            </ul>
-          )}
-        </div>
+        <p className="mt-6 text-center text-sm text-ink-500">
+          Already have an account?{" "}
+          <Link to="/login" className="font-semibold text-clay-600 hover:underline">
+            Sign in
+          </Link>
+        </p>
       </div>
     </div>
   );
 }
-
-export default Register;

@@ -1,394 +1,501 @@
-import React, { useState, useEffect, useCallback } from "react";
-import API, { getImageUrl } from "../api/axios";
-import Footer from "../components/Footer";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import API, { getErrorMessage } from "../api/axios";
+import { useAuth } from "../context/AuthContext";
+import CarCard from "../components/CarCard";
+import { Icon } from "../components/icons";
+import { Alert, Button, EmptyState, ErrorState, Field, Input, Pagination, Select, Skeleton } from "../components/ui";
+import { CAR_FIELDS, cn } from "../lib/format";
 
-function Cars() {
+const PAGE_SIZE = 12;
+
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
+  { value: "rating", label: "Top rated" },
+  { value: "name", label: "Name A–Z" },
+];
+
+const EMPTY_FILTERS = {
+  location: "",
+  q: "",
+  category: "",
+  fuel_type: "",
+  transmission: "",
+  seats: "",
+  minPrice: "",
+  maxPrice: "",
+  sort: "newest",
+};
+
+export default function Cars() {
+  const { isCustomer, isAuthenticated } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Seed initial filters from the URL (from the home page hero / category chips).
+  const [filters, setFilters] = useState(() => ({
+    ...EMPTY_FILTERS,
+    location: searchParams.get("location") || "",
+    category: searchParams.get("category") || "",
+    q: searchParams.get("q") || "",
+    sort: searchParams.get("sort") || "newest",
+  }));
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const [page, setPage] = useState(1);
   const [cars, setCars] = useState([]);
-  const [filteredCars, setFilteredCars] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("17:00");
-  const [distance, setDistance] = useState("");
-  const [location, setLocation] = useState("");
-  const [maxPrice, setMaxPrice] = useState(100);
-  const [selectedCar, setSelectedCar] = useState(null);
-  const [showModal, setShowModal] = useState(false);
-  const [sortBy, setSortBy] = useState("price");
-  const token = localStorage.getItem("token");
+  const [error, setError] = useState("");
+
+  const [savedIds, setSavedIds] = useState([]);
+  const [saveError, setSaveError] = useState("");
+
+  const fromDate = searchParams.get("from") || "";
+  const toDate = searchParams.get("to") || "";
+
+  // Keep in sync if the user navigates from another page with new query params.
+  useEffect(() => {
+    const nextLocation = searchParams.get("location");
+    const nextCategory = searchParams.get("category");
+    const nextQ = searchParams.get("q");
+    if (nextLocation !== null || nextCategory !== null || nextQ !== null) {
+      setFilters((prev) => ({
+        ...prev,
+        location: nextLocation ?? prev.location,
+        category: nextCategory ?? prev.category,
+        q: nextQ ?? prev.q,
+      }));
+      setPage(1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
-    fetchCars();
-  }, []);
+    API.get("/cars/meta")
+      .then((res) => setMeta(res.data || null))
+      .catch(() => setMeta(null));
 
-  const filterCars = useCallback(() => {
-    let filtered = cars;
+    if (!isCustomer) return;
+    API.get("/saved-cars/ids")
+      .then((res) => setSavedIds(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+  }, [isCustomer]);
 
-    if (location) {
-      filtered = filtered.filter(car =>
-        car.location.toLowerCase().includes(location.toLowerCase())
-      );
-    }
+  const queryParams = useMemo(() => {
+    const params = { page, limit: PAGE_SIZE, sort: filters.sort };
+    if (filters.location.trim()) params.location = filters.location.trim();
+    if (filters.q.trim()) params.q = filters.q.trim();
+    if (filters.category) params.category = filters.category;
+    if (filters.fuel_type) params.fuel_type = filters.fuel_type;
+    if (filters.transmission) params.transmission = filters.transmission;
+    if (filters.seats) params.seats = filters.seats;
+    if (filters.minPrice !== "") params.minPrice = filters.minPrice;
+    if (filters.maxPrice !== "") params.maxPrice = filters.maxPrice;
+    return params;
+  }, [page, filters]);
 
-    if (maxPrice) {
-      filtered = filtered.filter(car => car.price_per_km <= maxPrice);
-    }
-
-    if (sortBy === "price") {
-      filtered.sort((a, b) => a.price_per_km - b.price_per_km);
-    } else if (sortBy === "price-high") {
-      filtered.sort((a, b) => b.price_per_km - a.price_per_km);
-    } else if (sortBy === "name") {
-      filtered.sort((a, b) => a.car_name.localeCompare(b.car_name));
-    }
-
-    setFilteredCars(filtered);
-  }, [cars, location, maxPrice, sortBy]);
-
-  useEffect(() => {
-    filterCars();
-  }, [filterCars]);
-
-  const fetchCars = async () => {
+  const loadCars = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
-      const res = await API.get("/cars");
-      setCars(res.data);
-      setFilteredCars(res.data);
+      const res = await API.get("/cars", { params: queryParams });
+      const list = Array.isArray(res.data) ? res.data : [];
+      setCars(list);
+      const headerTotal = Number(res.headers?.["x-total-count"]);
+      setTotal(Number.isFinite(headerTotal) ? headerTotal : list.length);
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not load cars. Please try again."));
+      setCars([]);
+    } finally {
       setLoading(false);
-    } catch (error) {
-      console.error("Error fetching cars:", error);
-      setLoading(false);
+    }
+  }, [queryParams]);
+
+  useEffect(() => {
+    loadCars();
+  }, [loadCars]);
+
+  const setFilter = (key) => (e) => {
+    const value = e.target.value;
+    setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(1);
+  };
+
+  const applySearch = (e) => {
+    e.preventDefault();
+    setPage(1);
+    loadCars();
+    const params = new URLSearchParams();
+    if (filters.location.trim()) params.set("location", filters.location.trim());
+    if (filters.category) params.set("category", filters.category);
+    if (filters.q.trim()) params.set("q", filters.q.trim());
+    setSearchParams(params, { replace: true });
+  };
+
+  const resetFilters = () => {
+    setFilters(EMPTY_FILTERS);
+    setPage(1);
+    setSearchParams({}, { replace: true });
+  };
+
+  const toggleSave = async (car) => {
+    if (!isCustomer) return;
+    setSaveError("");
+    const isSaved = savedIds.includes(car.id);
+    try {
+      if (isSaved) {
+        await API.delete(`/saved-cars/${car.id}`);
+        setSavedIds((prev) => prev.filter((id) => id !== car.id));
+      } else {
+        await API.post(`/saved-cars/${car.id}`);
+        setSavedIds((prev) => [...prev, car.id]);
+      }
+    } catch (err) {
+      setSaveError(getErrorMessage(err, "Could not update your saved cars"));
     }
   };
 
-  const bookCar = async (car) => {
-    if (!startDate || !endDate || !distance || !startTime || !endTime) {
-      alert("Please fill all booking details (dates, times, and distance)");
-      return;
-    }
+  const activeFilterCount = [
+    filters.category,
+    filters.fuel_type,
+    filters.transmission,
+    filters.seats,
+    filters.minPrice,
+    filters.maxPrice,
+    filters.q.trim(),
+  ].filter((v) => v !== "" && v !== null && v !== undefined).length;
 
-    if (isNaN(distance) || distance <= 0) {
-      alert("Distance must be a positive number");
-      return;
-    }
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-    try {
-      await API.post("/bookings", {
-        car_id: car.id,
-        start_date: startDate,
-        start_time: startTime,
-        end_date: endDate,
-        end_time: endTime,
-        distance: parseFloat(distance)
-      });
-
-      alert("Booking request sent! Waiting for owner approval.");
-      setShowModal(false);
-      setSelectedCar(null);
-      setDistance("");
-    } catch (error) {
-      console.error("Booking error:", error);
-      alert(error.response?.data?.message || "Booking failed");
-    }
-  };
-
-  if (!token) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white flex flex-col">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center max-w-md">
-            <div className="text-6xl mb-4">🔒</div>
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">Login Required</h2>
-            <p className="text-gray-600 mb-8">You need to be logged in to browse and book cars.</p>
-            <a
-              href="/login"
-              className="inline-block px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-lg text-white font-semibold rounded-xl transition shadow-md"
-            >
-              Sign In
-            </a>
-          </div>
-        </div>
-        <Footer />
+  const filterPanel = (
+    <form onSubmit={applySearch} className="space-y-5" noValidate>
+      <div>
+        <label htmlFor="f-q" className="label">
+          Keyword
+        </label>
+        <Input
+          id="f-q"
+          value={filters.q}
+          onChange={setFilter("q")}
+          placeholder="Brand or model"
+        />
       </div>
-    );
-  }
+
+      <div>
+        <label htmlFor="f-location" className="label">
+          Location
+        </label>
+        <Input
+          id="f-location"
+          value={filters.location}
+          onChange={setFilter("location")}
+          placeholder="City or area"
+          list="cars-locations"
+        />
+        <datalist id="cars-locations">
+          {(meta?.locations || []).map((loc) => (
+            <option key={loc} value={loc} />
+          ))}
+        </datalist>
+      </div>
+
+      <Field label="Category" htmlFor="f-category">
+        <Select id="f-category" value={filters.category} onChange={setFilter("category")}>
+          <option value="">All categories</option>
+          {(meta?.categories?.length ? meta.categories : CAR_FIELDS.categories).map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field label="Fuel type" htmlFor="f-fuel">
+        <Select id="f-fuel" value={filters.fuel_type} onChange={setFilter("fuel_type")}>
+          <option value="">Any fuel</option>
+          {(meta?.fuel_types?.length ? meta.fuel_types : CAR_FIELDS.fuelTypes).map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field label="Transmission" htmlFor="f-transmission">
+        <Select id="f-transmission" value={filters.transmission} onChange={setFilter("transmission")}>
+          <option value="">Any transmission</option>
+          {(meta?.transmissions?.length ? meta.transmissions : CAR_FIELDS.transmissions).map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Min seats" htmlFor="f-seats">
+          <Select id="f-seats" value={filters.seats} onChange={setFilter("seats")}>
+            <option value="">Any</option>
+            {[2, 4, 5, 6, 7, 8].map((n) => (
+              <option key={n} value={n}>
+                {n}+
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Sort by" htmlFor="f-sort">
+          <Select id="f-sort" value={filters.sort} onChange={setFilter("sort")}>
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+
+      <div>
+        <span className="label">Price per km (₹)</span>
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            aria-label="Minimum price per km"
+            type="number"
+            min="0"
+            step="1"
+            value={filters.minPrice}
+            onChange={setFilter("minPrice")}
+            placeholder="Min"
+          />
+          <Input
+            aria-label="Maximum price per km"
+            type="number"
+            min="0"
+            step="1"
+            value={filters.maxPrice}
+            onChange={setFilter("maxPrice")}
+            placeholder="Max"
+          />
+        </div>
+      </div>
+
+      <div className="flex gap-2 pt-1">
+        <Button type="submit" variant="primary" className="flex-1" icon="filter">
+          Apply filters
+        </Button>
+        <Button type="button" variant="outline" onClick={resetFilters}>
+          Reset
+        </Button>
+      </div>
+    </form>
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
-      {/* Header */}
-      <section className="pt-24 pb-12 relative overflow-hidden">
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-100 rounded-full opacity-40 blur-3xl"></div>
-          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-100 rounded-full opacity-40 blur-3xl"></div>
-        </div>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <h1 className="text-5xl font-bold text-gray-900 mb-3">Browse Cars</h1>
-          <p className="text-xl text-gray-600">Find the perfect car for your next adventure</p>
+    <div className="bg-cream-100">
+      {/* Header band */}
+      <section className="border-b border-cream-300 bg-gradient-to-br from-cream-50 to-clay-50">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay-500">Browse</p>
+          <h1 className="mt-2 font-display text-3xl text-ink sm:text-4xl">Find your drive</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-500">
+            Compare real listings from local owners. Filter by location, type, fuel and price to find
+            the right fit.
+          </p>
+
+          <form onSubmit={applySearch} className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+              />
+              <input
+                aria-label="Search cars"
+                value={filters.q}
+                onChange={setFilter("q")}
+                placeholder="Search by brand, model or keyword…"
+                className="input pl-10"
+              />
+            </div>
+            <div className="relative flex-1 sm:max-w-xs">
+              <Icon
+                name="mapPin"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+              />
+              <input
+                aria-label="Filter by location"
+                value={filters.location}
+                onChange={setFilter("location")}
+                placeholder="Location"
+                className="input pl-10"
+                list="cars-locations-top"
+              />
+              <datalist id="cars-locations-top">
+                {(meta?.locations || []).map((loc) => (
+                  <option key={loc} value={loc} />
+                ))}
+              </datalist>
+            </div>
+            <Button type="submit" variant="accent" icon="search">
+              Search
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              icon="filter"
+              className="lg:hidden"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              aria-expanded={mobileFiltersOpen}
+            >
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </Button>
+          </form>
+
+          {fromDate && toDate && (
+            <p className="mt-3 inline-flex items-center gap-2 text-xs text-ink-500">
+              <Icon name="calendar" className="h-4 w-4" />
+              Showing cars for {fromDate} → {toDate}. Confirm exact availability on the car page.
+            </p>
+          )}
         </div>
       </section>
 
-      <div className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Filters Sidebar */}
-          <div className="lg:col-span-1">
-            <div className="bg-white/80 backdrop-blur-xl border border-gray-200/50 rounded-2xl p-6 sticky top-24 h-fit shadow-lg hover:shadow-xl transition">
-              <h3 className="text-lg font-bold text-gray-900 mb-6">Filters</h3>
-
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-3">Location</label>
-                  <input
-                    type="text"
-                    placeholder="Enter city..."
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white/50"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-3">
-                    Max Price: <span className="text-blue-600 font-bold">₹{maxPrice}/km</span>
-                  </label>
-                  <input
-                    type="range"
-                    min="5"
-                    max="100"
-                    step="5"
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(parseInt(e.target.value))}
-                    className="w-full accent-blue-600"
-                  />
-                  <div className="flex justify-between text-xs text-gray-600 mt-3 font-medium">
-                    <span>₹5</span>
-                    <span>₹100</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-3">Start Date</label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-3">End Date</label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50"
-                  />
-                </div>
-
-                <div className="pt-6 border-t border-gray-200/50">
-                  <p className="text-sm text-gray-600 font-semibold mb-3">📊 Found <span className="text-blue-600 font-bold">{filteredCars.length}</span> cars</p>
-                  <button
-                    onClick={() => {
-                      setLocation("");
-                      setMaxPrice(100);
-                      setStartDate("");
-                      setEndDate("");
-                      setStartTime("09:00");
-                      setEndTime("17:00");
-                      setDistance("");
-                    }}
-                    className="w-full px-4 py-3 border border-gray-300 text-gray-900 rounded-lg hover:bg-white/80 transition font-semibold"
-                  >
-                    Clear Filters
-                  </button>
-                </div>
-              </div>
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[270px_minmax(0,1fr)] lg:px-8">
+        {/* Filters (desktop) */}
+        <aside className="hidden lg:block">
+          <div className="card sticky top-24 p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-xl text-ink">Filters</h2>
+              {activeFilterCount > 0 && (
+                <span className="badge bg-clay-100 text-clay-700">{activeFilterCount} active</span>
+              )}
             </div>
+            {filterPanel}
           </div>
+        </aside>
 
-          {/* Cars Grid */}
-          <div className="lg:col-span-3">
-            {/* Sort Bar */}
-            <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <p className="text-gray-600 font-semibold text-lg">Showing <span className="text-blue-600 font-bold">{filteredCars.length}</span> cars</p>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold bg-white/80 backdrop-blur-sm"
+        {/* Filters (mobile) */}
+        {mobileFiltersOpen && (
+          <div className="card p-5 lg:hidden">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-xl text-ink">Filters</h2>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="rounded-lg p-2 text-ink-500 hover:bg-cream-200"
+                aria-label="Close filters"
               >
-                <option value="price">💰 Price: Low to High</option>
-                <option value="price-high">💰 Price: High to Low</option>
-                <option value="name">🅰️ Car Name</option>
+                <Icon name="x" className="h-5 w-5" />
+              </button>
+            </div>
+            {filterPanel}
+          </div>
+        )}
+
+        <main className="min-w-0">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-ink-500">
+              {loading ? (
+                "Searching…"
+              ) : (
+                <>
+                  <span className="font-semibold text-ink">{total}</span>{" "}
+                  {total === 1 ? "car" : "cars"} found
+                </>
+              )}
+            </p>
+            <div className="flex items-center gap-2">
+              <label htmlFor="sort-mobile" className="text-xs font-semibold uppercase tracking-wider text-ink-400">
+                Sort
+              </label>
+              <select
+                id="sort-mobile"
+                value={filters.sort}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, sort: e.target.value }));
+                  setPage(1);
+                }}
+                className="input w-auto py-2 text-xs"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </div>
+          </div>
 
-            {/* Cars Grid */}
-            {loading ? (
-              <div className="text-center py-16">
-                <div className="inline-block">
-                  <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-r-transparent"></div>
-                </div>
-                <p className="text-gray-600 text-lg mt-4">Loading cars...</p>
-              </div>
-            ) : filteredCars.length === 0 ? (
-              <div className="bg-white/80 backdrop-blur-xl border border-gray-200/50 p-12 rounded-2xl text-center shadow-sm">
-                <div className="text-6xl mb-4">🔍</div>
-                <p className="text-gray-600 text-lg font-semibold">No cars match your criteria</p>
-                <p className="text-gray-500 text-sm mt-2">Try adjusting your filters or browse all available cars</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {filteredCars.map((car) => (
-                  <div
-                    key={car.id}
-                    className="bg-white/80 backdrop-blur-xl rounded-2xl border border-gray-200/50 hover:border-blue-300/50 hover:shadow-2xl transition duration-300 overflow-hidden group shadow-lg"
-                  >
-                    <div className="relative h-56 overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200">
-                      {car.car_image ? (
-                        <img
-                          src={getImageUrl(car.car_image)}
-                          alt={car.car_name}
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-6xl bg-gradient-to-br from-gray-100 to-gray-200">🚗</div>
-                      )}
-                      <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-4 py-2 rounded-full text-sm font-bold text-blue-600 shadow-md">
-                        ₹{car.price_per_km}/km
-                      </div>
-                    </div>
-                    <div className="p-6">
-                      <h3 className="text-2xl font-bold text-gray-900 mb-3">{car.car_name}</h3>
-                      <div className="space-y-2 mb-6 text-gray-600">
-                        <p className="flex items-center gap-2 text-base">
-                          <span className="text-lg">📍</span> {car.location}
-                        </p>
-                        <p className="flex items-center gap-2 text-base">
-                          <span className="text-lg">✅</span> <span className="font-semibold">Available</span>
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => {
-                          setSelectedCar(car);
-                          setShowModal(true);
-                        }}
-                        className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-lg text-white font-semibold py-3 rounded-lg transition duration-300"
-                      >
-                        Book Now
-                      </button>
-                    </div>
+          {saveError && (
+            <Alert tone="error" className="mb-5">
+              {saveError}
+            </Alert>
+          )}
+
+          {!isAuthenticated && (
+            <Alert tone="info" className="mb-5">
+              Browsing is open to everyone. <span className="font-semibold">Sign in as a customer</span> when
+              you’re ready to book or save a car.
+            </Alert>
+          )}
+
+          {loading ? (
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="card overflow-hidden">
+                  <Skeleton className="h-52 w-full rounded-none" />
+                  <div className="space-y-3 p-5">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-6 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-4 w-full" />
                   </div>
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <ErrorState message={error} onRetry={loadCars} />
+          ) : cars.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title="No cars match these filters"
+              description="Try widening your search — remove a filter, pick another location or raise your budget."
+              action={
+                activeFilterCount > 0 || filters.location ? (
+                  <Button variant="outline" icon="refresh" onClick={resetFilters}>
+                    Clear all filters
+                  </Button>
+                ) : null
+              }
+            />
+          ) : (
+            <>
+              <div className={cn("grid gap-6 sm:grid-cols-2 xl:grid-cols-3", loading && "opacity-60")}>
+                {cars.map((car) => (
+                  <CarCard
+                    key={car.id}
+                    car={car}
+                    saved={isCustomer && savedIds.includes(car.id)}
+                    showSave={isCustomer}
+                    onToggleSave={toggleSave}
+                  />
                 ))}
               </div>
-            )}
-          </div>
-        </div>
-      </div>
 
-      {/* Booking Modal */}
-      {showModal && selectedCar && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white/95 backdrop-blur-xl rounded-2xl p-8 w-full max-w-md shadow-2xl border border-gray-200/50 max-h-screen overflow-y-auto">
-            <div className="mb-6">
-              <h2 className="text-3xl font-bold text-gray-900">Book <span className="text-blue-600">{selectedCar.car_name}</span></h2>
-              <p className="text-gray-600 text-sm mt-1">Complete your booking in seconds</p>
-            </div>
-
-            <div className="space-y-5 mb-8">
-              <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-3">📅 Start Date</label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-3">⏰ Start Time</label>
-                <input
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-3">📅 End Date</label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-3">⏰ End Time</label>
-                <input
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-3">🛣️ Distance (km)</label>
-                <input
-                  type="number"
-                  placeholder="Enter total distance"
-                  value={distance}
-                  onChange={(e) => setDistance(e.target.value)}
-                  step="0.5"
-                  min="0"
-                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/50"
-                />
-              </div>
-            </div>
-
-            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 mb-8 border border-blue-200/50">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-gray-600 mb-1">💰 Price per km</p>
-                  <p className="text-xl font-bold text-blue-600">₹{selectedCar.price_per_km}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600 mb-1">📏 Distance</p>
-                  <p className="text-xl font-bold text-blue-600">{distance ? `${distance} km` : "--"}</p>
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-blue-200/50">
-                <p className="text-sm text-gray-600 mb-1">💵 Total Price</p>
-                <p className="text-3xl font-bold text-green-600">
-                  {distance ? `₹${(parseFloat(distance) * selectedCar.price_per_km).toFixed(2)}` : "₹0"}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-4">
-              <button
-                onClick={() => bookCar(selectedCar)}
-                className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:shadow-lg text-white py-3 rounded-lg font-bold transition duration-300"
-              >
-                Confirm Booking
-              </button>
-              <button
-                onClick={() => {
-                  setShowModal(false);
-                  setSelectedCar(null);
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                onChange={(next) => {
+                  setPage(next);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-900 py-3 rounded-lg font-bold transition duration-300"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <Footer />
+                className="mt-10"
+              />
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
-
-export default Cars;

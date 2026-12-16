@@ -3,118 +3,34 @@ import { Link } from "react-router-dom";
 
 function Footer() {
   return (
-    <footer className="bg-gradient-to-b from-gray-900/95 to-black backdrop-blur-xl text-white py-20 mt-24 border-t border-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-16 mb-16">
-          {/* Brand */}
-          <div className="group">
-            <div className="text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent mb-4">
-              🚗 LeaseYourCar
-            </div>
-            <p className="text-gray-400 leading-relaxed text-base">
-              The easiest way to rent and lease cars directly from verified owners near you.
+    <footer className="border-t border-[#353a35] bg-[#1f2421] py-14 text-white">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 border-b border-[#353a35] pb-12 md:grid-cols-[1.5fr_1fr_1fr]">
+          <div>
+            <div className="text-2xl font-semibold tracking-[-0.03em]">LeaseYourCar<span className="text-[#d59a78]">.</span></div>
+            <p className="mt-4 max-w-sm leading-7 text-[#b7b9b2]">
+              A considered way to find and share cars with local owners.
             </p>
-            <div className="flex gap-4 mt-8">
-              <a href="/" className="w-10 h-10 rounded-lg bg-white/10 hover:bg-blue-500/30 text-gray-300 hover:text-blue-300 transition duration-300 flex items-center justify-center font-bold">
-                f
-              </a>
-              <a href="/" className="w-10 h-10 rounded-lg bg-white/10 hover:bg-blue-500/30 text-gray-300 hover:text-blue-300 transition duration-300 flex items-center justify-center font-bold">
-                𝕏
-              </a>
-              <a href="/" className="w-10 h-10 rounded-lg bg-white/10 hover:bg-blue-500/30 text-gray-300 hover:text-blue-300 transition duration-300 flex items-center justify-center font-bold">
-                in
-              </a>
+          </div>
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#d59a78]">Explore</h3>
+            <div className="mt-5 space-y-3">
+              <Link to="/" className="block text-sm text-[#b7b9b2] transition hover:text-white">Home</Link>
+              <Link to="/cars" className="block text-sm text-[#b7b9b2] transition hover:text-white">Browse cars</Link>
             </div>
           </div>
-
-          {/* Product */}
           <div>
-            <h3 className="text-lg font-bold mb-6 text-white">Product</h3>
-            <ul className="space-y-4">
-              <li>
-                <Link to="/cars" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  🔍 Browse Cars
-                </Link>
-              </li>
-              <li>
-                <Link to="/register?role=owner" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  📝 Become an Owner
-                </Link>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  ❓ How It Works
-                </a>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  💰 Pricing
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Company */}
-          <div>
-            <h3 className="text-lg font-bold mb-6 text-white">Company</h3>
-            <ul className="space-y-4">
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  📖 About Us
-                </a>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  📰 Blog
-                </a>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  💼 Careers
-                </a>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  📞 Contact
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Legal */}
-          <div>
-            <h3 className="text-lg font-bold mb-6 text-white">Legal</h3>
-            <ul className="space-y-4">
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  🔐 Privacy Policy
-                </a>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  📋 Terms of Service
-                </a>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  🍪 Cookie Policy
-                </a>
-              </li>
-              <li>
-                <a href="/" className="text-gray-400 hover:text-blue-300 transition duration-300 text-base">
-                  🛡️ Security
-                </a>
-              </li>
-            </ul>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#d59a78]">Owners</h3>
+            <div className="mt-5 space-y-3">
+              <Link to="/add-car" className="block text-sm text-[#b7b9b2] transition hover:text-white">List your car</Link>
+              <Link to="/owner-dashboard" className="block text-sm text-[#b7b9b2] transition hover:text-white">Owner dashboard</Link>
+            </div>
           </div>
         </div>
 
-        {/* Divider */}
-        <div className="border-t border-white/10 pt-8">
-          <div className="flex flex-col md:flex-row justify-between items-center text-gray-400 text-sm gap-4">
-            <p className="font-medium">&copy; 2024 LeaseYourCar. All rights reserved.</p>
-            <p className="font-medium">Built with ❤️ for car lovers & owners</p>
-          </div>
+        <div className="flex flex-col gap-3 pt-7 text-sm text-[#858980] md:flex-row md:items-center md:justify-between">
+          <p>© 2026 LeaseYourCar</p>
+          <p>Built for better journeys and better car sharing.</p>
         </div>
       </div>
     </footer>
