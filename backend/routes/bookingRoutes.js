@@ -8,34 +8,33 @@ const {
   updateBookingStatus,
   approveBooking,
   rejectBooking,
+  cancelBooking,
+  getOwnerStats,
+  getOwnerEarnings,
   getNotifications,
-  markNotificationRead
+  markNotificationRead,
 } = require("../controllers/bookingController");
 
 const authMiddleware = require("../middleware/authMiddleware");
+const { requireRole } = authMiddleware;
 
-// user books car
+// Customer
 router.post("/", authMiddleware, bookCar);
-
-// user sees own bookings
 router.get("/", authMiddleware, getMyBookings);
 
-// owner sees bookings for his cars
-router.get("/owner", authMiddleware, getBookingsForMyCars);
+// Owner
+router.get("/owner", authMiddleware, requireRole("owner"), getBookingsForMyCars);
+router.get("/owner/stats", authMiddleware, requireRole("owner"), getOwnerStats);
+router.get("/owner/earnings", authMiddleware, requireRole("owner"), getOwnerEarnings);
 
-// owner updates booking status (old endpoint)
+// Status changes
 router.put("/:bookingId/status", authMiddleware, updateBookingStatus);
+router.put("/:booking_id/approve", authMiddleware, requireRole("owner"), approveBooking);
+router.put("/:booking_id/reject", authMiddleware, requireRole("owner"), rejectBooking);
+router.put("/:id/cancel", authMiddleware, cancelBooking);
 
-// owner approves booking
-router.put("/:booking_id/approve", authMiddleware, approveBooking);
-
-// owner rejects booking
-router.put("/:booking_id/reject", authMiddleware, rejectBooking);
-
-// get owner notifications
+// Legacy notification endpoints (kept for backward compatibility)
 router.get("/notifications/list", authMiddleware, getNotifications);
-
-// mark notification as read
 router.put("/notifications/:notification_id/read", authMiddleware, markNotificationRead);
 
 module.exports = router;
