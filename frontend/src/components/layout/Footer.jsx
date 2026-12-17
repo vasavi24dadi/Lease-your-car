@@ -6,9 +6,9 @@ function Footer() {
   const { isAuthenticated, isOwner } = useAuth();
 
   return (
-    <footer className="mt-auto border-t border-ink-700/40 bg-ink py-14 text-cream-100">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 border-b border-white/10 pb-12 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+    <footer className="mt-auto w-full border-t border-ink-700/40 bg-ink py-12 text-cream-100 sm:py-14">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid min-w-0 grid-cols-1 gap-8 border-b border-white/10 pb-10 sm:gap-10 sm:pb-12 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div>
             <p className="font-display text-2xl">
               LeaseYourCar<span className="text-clay-400">.</span>

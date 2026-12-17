@@ -39,8 +39,8 @@ export default function DashboardLayout({ items, workspace }) {
           </div>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-          <aside className="lg:sticky lg:top-24 lg:self-start">
+        <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-[240px_minmax(0,1fr)]">
+          <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
             <nav
               className="flex gap-1.5 overflow-x-auto rounded-2xl border border-cream-300 bg-white p-2 scroll-thin lg:flex-col lg:overflow-visible"
               aria-label="Dashboard sections"
